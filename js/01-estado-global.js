@@ -8,7 +8,7 @@
    Este arquivo precisa ser o PRIMEIRO <script> carregado no index.html.
    ============================================= */
 
-const URL_GOOGLE_SCRIPT = "https://script.google.com/macros/s/AKfycbwK4-vfA4PFZ4qHMcFhA1VAcIEIDaIBMEgqOSJBRohoByhV3AqEEZY3YbTkccTkT05P3w/exec";
+const URL_GOOGLE_SCRIPT = "https://script.google.com/macros/s/AKfycbxz2Jt9FJE4Vqor-zbuxfNkoFm-7aH4b50f2ohsbNMsicEAPEuunmmOuqVOuJDb_jFRyg/exec";
 
 // --- ESTADO GLOBAL PRINCIPAL ---
 let PRODUTOS = [];
