@@ -45,6 +45,10 @@
       '.mp-data{font-size:13px;color:#0f6e56;font-weight:bold}' +
       '.mp-ok{display:inline-block;margin-left:6px;font-size:11px;background:#E1F5EE;color:#0f6e56;border-radius:20px;padding:1px 8px}' +
       '.mp-pdf{background:#1D9E75;color:#fff;text-decoration:none;font-weight:bold;font-size:13px;padding:7px 14px;border-radius:8px;white-space:nowrap}' +
+      '.mp-acoes{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}' +
+      '.mp-repetir{background:#fff;color:#0f6e56;border:1px solid #1D9E75;font-weight:bold;font-size:13px;padding:6px 12px;border-radius:8px;white-space:nowrap;cursor:pointer;font-family:inherit}' +
+      '.mp-repetir:disabled{opacity:.6;cursor:wait}' +
+      '.mp-msg{font-size:12px;color:#b91c1c;margin-top:6px}' +
       '.mp-vazio,.mp-erro{text-align:center;padding:30px 10px;color:#555;font-size:15px}' +
       '.mp-erro button{margin-top:12px;background:#1D9E75;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:bold;cursor:pointer}';
     document.head.appendChild(st);
@@ -93,15 +97,19 @@
   // ---------- lista ----------
   function itensHtml(lista) {
     if (!lista.length) return '<div class="mp-vazio">Nenhum pedido encontrado.</div>';
-    return lista.map(function (p) {
-      return '<div class="mp-item">' +
+    return lista.map(function (p, i) {
+      return '<div class="mp-item" data-i="' + i + '">' +
                '<div class="mp-cli">' + esc(p.cliente) + '</div>' +
                '<div class="mp-rep">Representante: ' + esc(p.rep) + '</div>' +
                '<div class="mp-row">' +
                  '<span class="mp-data">' + esc(p.data) + (p.hora ? ' às ' + esc(p.hora) : '') +
                    (p.ok ? '<span class="mp-ok">✓ ok</span>' : '') + '</span>' +
-                 '<a class="mp-pdf" href="' + esc(p.url) + '" target="_blank" rel="noopener">Abrir PDF</a>' +
+                 '<span class="mp-acoes">' +
+                   '<button type="button" class="mp-repetir">🔁 Repetir pedido</button>' +
+                   '<a class="mp-pdf" href="' + esc(p.url) + '" target="_blank" rel="noopener">Abrir PDF</a>' +
+                 '</span>' +
                '</div>' +
+               '<div class="mp-msg" hidden></div>' +
              '</div>';
     }).join('');
   }
@@ -122,10 +130,48 @@
         return norm(p.cliente + ' ' + p.rep).indexOf(q) >= 0;
       });
       document.getElementById('mp-sum').textContent = f.length + (f.length === 1 ? ' pedido' : ' pedidos');
-      document.getElementById('mp-itens').innerHTML = itensHtml(f);
+      var box = document.getElementById('mp-itens');
+      box.innerHTML = itensHtml(f);
+      box.querySelectorAll('.mp-item').forEach(function (d) {
+        var p = f[+d.getAttribute('data-i')];
+        d.querySelector('.mp-repetir').onclick = function () { repetir(p, this, d.querySelector('.mp-msg')); };
+      });
     }
     document.getElementById('mp-busca').oninput = desenhar;
     desenhar();
+  }
+
+  // ---------- repetir pedido ----------
+  // Busca os itens do pedido no Apps Script e entrega para o 19-login.js
+  // (window.repetirPedido), que monta o carrinho e abre a escolha do cliente.
+  function idDoArquivo(p) {
+    if (p.id) return p.id;
+    var m = /\/d\/([A-Za-z0-9_-]+)/.exec(p.url || '') || /[?&]id=([A-Za-z0-9_-]+)/.exec(p.url || '');
+    return m ? m[1] : '';
+  }
+
+  function repetir(p, btn, msg) {
+    var S = window.Sessao, sess = S && S.get && S.get(), api = S && S.api && S.api();
+    msg.hidden = true;
+    if (!sess) { msg.textContent = 'Faça login novamente.'; msg.hidden = false; return; }
+    if (!window.repetirPedido) { msg.textContent = 'Recurso indisponível. Atualize a página.'; msg.hidden = false; return; }
+    var txt = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Buscando itens...';
+    fetch(api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ acao: 'itens_pedido', token: sess.token, fileId: idDoArquivo(p) })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || res.status !== 'success') throw new Error((res && res.message) || 'Resposta inválida do servidor.');
+        window.repetirPedido({ itens: res.itens, codigo: res.codigo || p.codigo, razao: res.razao || p.cliente, cnpj: res.cnpj || '' });
+      })
+      .catch(function (e) {
+        msg.textContent = (e && e.message) || 'Não foi possível buscar os itens deste pedido.';
+        msg.hidden = false;
+      })
+      .then(function () { btn.disabled = false; btn.textContent = txt; });
   }
 
   // ---------- busca no Apps Script ----------

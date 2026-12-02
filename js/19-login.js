@@ -100,6 +100,10 @@
     '#aviso-itens h2{color:#0f6e56;font-size:20px;margin:6px 0 8px}' +
     '#aviso-itens p{color:#555;font-size:14px;margin:0 0 18px}' +
     '#aviso-itens button{width:100%;padding:12px;border:0;border-radius:8px;background:#1D9E75;color:#fff;font-size:15px;font-weight:bold;cursor:pointer}' +
+    '#aviso-itens button+button{margin-top:8px}' +
+    '#aviso-itens button.av-sec{background:#fff;color:#0f6e56;border:1px solid #1D9E75}' +
+    '#aviso-itens .av-obs{font-size:12px;color:#b45309;margin:-8px 0 16px}' +
+    '.cl-rep{background:#FEF3C7;border:1px solid #F59E0B;border-radius:8px;padding:12px;margin-bottom:14px;font-size:13px;color:#92400E;text-align:center}' +
     '.cl-and{background:#E1F5EE;border-radius:8px;padding:12px;margin-bottom:14px;font-size:13px;color:#0f6e56;text-align:center}' +
     '.cl-and button.lg-btn{margin-top:8px;padding:9px;font-size:14px}' +
     '#btn-voltar-painel{position:fixed;left:10px;bottom:10px;z-index:900;padding:9px 14px;border:0;border-radius:20px;background:#1D9E75;color:#fff;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}';
@@ -361,7 +365,13 @@
     try { nItens = Object.keys(SELECIONADOS).length; } catch (e) {}
     var campo = function (id) { var x = document.getElementById(id); return x ? x.value.trim() : ''; };
     var nomeAtual = campo('cli-fantasia') || campo('cli-razao') || campo('cli-cnpj');
-    if (nItens > 0 || nomeAtual) {
+    if (repetindo) {
+      // Repetir pedido: o carrinho já vem montado; aqui só falta escolher o cliente
+      var rb = document.getElementById('cl-andamento');
+      rb.className = 'cl-rep';
+      rb.textContent = '🔁 Repetindo o pedido de ' + repetindo.razao + ' · ' + repetindo.n + ' produto' +
+        (repetindo.n > 1 ? 's' : '') + ' no carrinho. Escolha o cliente para continuar.';
+    } else if (nItens > 0 || nomeAtual) {
       var box = document.getElementById('cl-andamento');
       box.className = 'cl-and';
       box.appendChild(document.createTextNode('Pedido em andamento' + (nomeAtual ? ': ' + nomeAtual : '') +
@@ -412,9 +422,13 @@
     document.getElementById('cl-buscar').onclick = buscar;
     inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') buscar(); });
     document.getElementById('cl-cad-link').onclick = abrirCadastro;
-    document.getElementById('cl-voltar').onclick = mostrarPainel;
+    document.getElementById('cl-voltar').onclick = function () {
+      if (repetindo) { repetindo = null; zerarPedido(); } // desistiu de repetir: não deixa os itens para o próximo pedido
+      mostrarPainel();
+    };
     t._buscar = buscar;
     inp.focus();
+    if (repetindo && repetindo.cnpj) { inp.value = repetindo.cnpj; buscar(); } // já mostra o cliente do pedido original
   }
 
   // Clicou no cliente: abre a ficha (modal que o app já tem) com o botão "Iniciar pedido"
@@ -429,14 +443,29 @@
     b.textContent = 'Iniciar pedido';
     var original = b.onclick;
     b.onclick = function () {
-      try { if (original) original.call(b); } catch (e) { console.warn('Ficha do cliente:', e); }  // preenche os dados do cliente, UF e preços
-      fichaAberta = false;
-      if (window.fecharModalDetalhesCliente) window.fecharModalDetalhesCliente();
-      var m = document.getElementById('modal-detalhes-cliente');
-      if (m) m.classList.remove('open');
-      limpar('tela-cliente');
-      abrirPedido();
-      avisoItens();
+      function seguir(manterItens) {
+        var rep = repetindo;
+        if (!manterItens) zerarPedido();
+        else limparCliente();
+        try { if (original) original.call(b); } catch (e) { console.warn('Ficha do cliente:', e); }  // preenche os dados do cliente, UF e preços
+        try { calcularTudo(); } catch (e) {}
+        fichaAberta = false;
+        repetindo = null;
+        if (window.fecharModalDetalhesCliente) window.fecharModalDetalhesCliente();
+        var m = document.getElementById('modal-detalhes-cliente');
+        if (m) m.classList.remove('open');
+        limpar('tela-cliente');
+        abrirPedido();
+        if (rep) avisoRepetir(rep); else if (manterItens) avisoMantidos(); else avisoItens();
+      }
+      if (repetindo) return seguir(true);
+      // Pedido novo começa zerado. Se ficou um carrinho de antes, pergunta o que fazer com ele.
+      var n = qtdItens();
+      if (!n) return seguir(false);
+      perguntar('Pedido em andamento',
+        'Já existem ' + n + ' produto' + (n > 1 ? 's' : '') + ' no carrinho de um pedido anterior. Quer começar este pedido zerado?',
+        [{ rotulo: 'Começar zerado', fn: function () { seguir(false); } },
+         { rotulo: 'Manter os ' + n + ' produtos', sec: true, fn: function () { seguir(true); } }]);
     };
   }
 
@@ -503,6 +532,115 @@
     document.body.appendChild(a);
     document.getElementById('av-ok').onclick = function () { limpar('aviso-itens'); };
   }
+
+  function qtdItens() { try { return Object.keys(SELECIONADOS).length; } catch (e) { return 0; } }
+
+  // Limpa só os dados do cliente (inclusive a observação do pedido anterior)
+  function limparCliente() {
+    try {
+      CAMPOS_CLIENTE_FORM.forEach(function (f) { var x = document.getElementById('cli-' + f); if (x) x.value = ''; });
+      CLIENTE_ESPECIAL_ATIVO = false;
+      if (typeof salvarClienteLocal === 'function') salvarClienteLocal();
+    } catch (e) {}
+  }
+
+  // Zera o pedido: carrinho, cliente, orçamento em edição, UF e prazo (sem perguntar)
+  function zerarPedido() {
+    try {
+      SELECIONADOS = {};
+      ORCAMENTO_ATIVO_ID = null;
+      limparCliente();
+      ['uf-d', 'uf-m'].forEach(function (id) { var x = document.getElementById(id); if (x) x.value = ''; });
+      ['prazo-d', 'prazo-m'].forEach(function (id) { var x = document.getElementById(id); if (x) x.selectedIndex = 0; });
+      if (typeof alterouPrazoBase === 'function') alterouPrazoBase('prazo-d', 'prazo-m');
+      if (typeof limparEstadoLocal === 'function') limparEstadoLocal();
+      calcularTudo();
+    } catch (e) { console.warn('zerarPedido:', e); }
+  }
+
+  // Pergunta na própria página (o confirm() do navegador não aparece no suporte remoto)
+  function perguntar(titulo, texto, botoes) {
+    limpar('aviso-itens');
+    var a = el('<div id="aviso-itens"><div class="av-box"><div style="font-size:42px">🛒</div><h2></h2><p></p></div></div>');
+    a.querySelector('h2').textContent = titulo;
+    a.querySelector('p').textContent = texto;
+    var box = a.querySelector('.av-box');
+    botoes.forEach(function (bt) {
+      var b = document.createElement('button');
+      b.textContent = bt.rotulo;
+      if (bt.sec) b.className = 'av-sec';
+      b.onclick = function () { limpar('aviso-itens'); if (bt.fn) bt.fn(); };
+      box.appendChild(b);
+    });
+    document.body.appendChild(a);
+  }
+
+  function verCarrinho() {
+    if (window.innerWidth < 900 && typeof abrirSheet === 'function') abrirSheet();
+    else if (typeof abrirCarrinho === 'function') abrirCarrinho();
+  }
+
+  function avisoRepetir(rep) {
+    var n = qtdItens();
+    var txt = 'No seu carrinho tem ' + n + ' produto' + (n === 1 ? '' : 's') +
+      '. Você pode editar os produtos ou finalizar o seu pedido (ou fazer um orçamento).';
+    perguntar('Seu cliente foi vinculado!', txt, [
+      { rotulo: 'Ver carrinho', fn: verCarrinho },
+      { rotulo: 'Editar produtos', sec: true }
+    ]);
+    if (rep.faltando) {
+      var p = document.createElement('div');
+      p.className = 'av-obs';
+      p.textContent = '⚠️ ' + rep.faltando + ' produto' + (rep.faltando > 1 ? 's' : '') +
+        ' do pedido original não ' + (rep.faltando > 1 ? 'estão' : 'está') + ' mais no catálogo e ficou de fora.';
+      var box = document.querySelector('#aviso-itens .av-box');
+      box.insertBefore(p, box.querySelector('button'));
+    }
+  }
+
+  function avisoMantidos() {
+    var n = qtdItens();
+    perguntar('Cliente selecionado!', 'Os ' + n + ' produtos do carrinho foram mantidos para este cliente.', [{ rotulo: 'OK' }]);
+  }
+
+  // ---------- repetir pedido (chamado pelo "Meus pedidos", 20-meus-pedidos.js) ----------
+  // info = { itens: [{codigo, qtd}], codigo (repre do pedido), razao, cnpj }
+  var repetindo = null;
+  window.repetirPedido = function (info) {
+    if (typeof PRODUTOS === 'undefined' || !PRODUTOS.length) {
+      alert('O catálogo ainda está carregando. Tente de novo em alguns segundos.');
+      return false;
+    }
+    function aplicar() {
+      zerarPedido();
+      var faltando = 0;
+      (info.itens || []).forEach(function (it) {
+        var cod = String(it.codigo || '').toLowerCase().trim();
+        var prod = PRODUTOS.find(function (p) { return String(p.codigo).toLowerCase().trim() === cod; });
+        var qtd = parseInt(it.qtd, 10) || 0;
+        if (prod && qtd > 0) SELECIONADOS[cod] = { produto: prod, qtd: qtd };
+        else faltando++;
+      });
+      try { calcularTudo(); } catch (e) {}
+      // gestor/admin: o pedido sai no nome do representante do pedido original
+      var sess = getSessao();
+      if (sess && sess.usuario.perfil !== 'REPRESENTANTE' && info.codigo) {
+        var r = (sess.equipe || []).find(function (x) { return String(x.codigoRepre) === String(info.codigo); });
+        definirRepre(info.codigo);
+        marcarRepre({ codigoRepre: info.codigo, nome: r ? r.nome : info.codigo });
+      }
+      repetindo = { razao: info.razao || 'cliente', cnpj: info.cnpj || '', n: qtdItens(), faltando: faltando };
+      ['mp-overlay', 'mo-overlay'].forEach(limpar);
+      abrirClientes();
+    }
+    var n = qtdItens();
+    if (n) {
+      perguntar('Pedido em andamento',
+        'Já existem ' + n + ' produto' + (n > 1 ? 's' : '') + ' no carrinho. Eles serão trocados pelos itens do pedido que você vai repetir.',
+        [{ rotulo: 'Repetir pedido', fn: aplicar }, { rotulo: 'Cancelar', sec: true }]);
+    } else aplicar();
+    return true;
+  };
 
   // ---------- meus orçamentos (lista do Drive, 22-meus-orcamentos.js; se faltar, a lista local) ----------
   function abrirOrcamentos() {
