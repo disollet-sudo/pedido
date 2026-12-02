@@ -3,7 +3,8 @@
    Para representantes de um gestor listado em GRUPOS_META (Apps Script,
    01_Config.gs), o "meu_resumo" devolve também "grupo": meta somada de
    todos os representantes do gestor, vendido, pedidos, cada representante
-   e as vendas por dia. Aqui vira um cartão acima do menu do painel:
+   e as vendas por dia. Aqui vira uma linha compacta no topo do painel
+   (acima da logo), com um olho que abre:
    - número principal + barra de progresso com a marca do "ritmo de hoje";
    - gráfico do acumulado do mês contra o ritmo necessário para bater a meta;
    - barras por representante (vendido x meta de cada um).
@@ -32,18 +33,24 @@
     var st = document.createElement('style');
     st.id = 'mg-style';
     st.textContent =
-      '#pn-grupo{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.06);padding:20px 24px;margin-bottom:18px;font-family:Arial,sans-serif;color:' + TXT + '}' +
+      '#pn-grupo{background:#fff;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,.06);padding:12px 16px;margin-bottom:14px;font-family:Arial,sans-serif;color:' + TXT + '}' +
+      '.mg-lin{display:flex;align-items:center;gap:10px;flex-wrap:wrap}' +
+      '.mg-lin .rot{font-size:13px;font-weight:bold;color:' + VERDE_ESC + ';white-space:nowrap}' +
+      '.mg-lin .val{font-size:15px;font-weight:bold;color:' + TXT + ';white-space:nowrap}.mg-lin .val span{font-weight:normal;color:' + SUAVE + ';font-size:13px}' +
+      '.mg-olho{margin-left:auto;border:1px solid #d7e3dd;background:#fff;border-radius:20px;padding:4px 12px;font-size:13px;color:' + VERDE_ESC + ';cursor:pointer;font-family:inherit;white-space:nowrap}' +
+      '.mg-olho:hover{border-color:' + VERDE + '}' +
+      '.mg-mais{border-top:1px solid #eef3f0;margin-top:12px;padding-top:4px}' +
       '.mg-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}' +
       '.mg-top h2{margin:0;font-size:17px;color:' + VERDE_ESC + '}.mg-top small{color:' + SUAVE + ';font-size:12px}' +
       '.mg-hero{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:12px 0 6px}' +
       '.mg-hero b{font-size:30px;color:' + VERDE_ESC + ';line-height:1}.mg-hero span{color:' + SUAVE + ';font-size:14px}' +
-      '.mg-st{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:bold;border-radius:20px;padding:3px 10px}' +
+      '.mg-st{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:bold;border-radius:20px;padding:2px 9px;white-space:nowrap}' +
       '.mg-st.ok{background:#E1F5EE;color:' + VERDE_ESC + '}.mg-st.baixo{background:#FEF3C7;color:#92400E}' +
-      '.mg-trk{position:relative;height:12px;background:#e9efec;border-radius:20px;margin:10px 0 6px}' +
+      '.mg-trk{position:relative;height:8px;background:#e9efec;border-radius:20px;margin:10px 0 18px}' +
       '.mg-fil{position:absolute;left:0;top:0;bottom:0;background:' + VERDE + ';border-radius:20px}' +
       '.mg-mk{position:absolute;top:-4px;bottom:-4px;width:2px;background:' + REF + ';border-radius:2px}' +
-      '.mg-mk i{position:absolute;top:18px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;color:' + REF + ';white-space:nowrap}' +
-      '.mg-sub{font-size:13px;color:' + SUAVE + ';margin:16px 0 6px}' +
+      '.mg-mk i{position:absolute;top:14px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;color:' + REF + ';white-space:nowrap}' +
+      '.mg-sub{font-size:13px;color:' + SUAVE + ';margin:10px 0 6px}' +
       '.mg-sec{font-size:13px;font-weight:bold;color:' + TXT + ';margin:18px 0 6px}' +
       '.mg-leg{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:' + SUAVE + ';margin-bottom:4px}' +
       '.mg-leg span{display:inline-flex;align-items:center;gap:6px}' +
@@ -160,10 +167,15 @@
     });
   }
 
+  var CHAVE_ABERTO = 'mg_aberto';
+  function lerAberto() { try { return localStorage.getItem(CHAVE_ABERTO) === '1'; } catch (e) { return false; } }
+  function gravarAberto(v) { try { localStorage.setItem(CHAVE_ABERTO, v ? '1' : '0'); } catch (e) {} }
+
+  // Linha compacta no topo do painel (acima da logo); o olho abre os detalhes e os gráficos
   window.renderMetaGrupo = function (g) {
     var old = document.getElementById('pn-grupo'); if (old) old.remove();
-    var grid = document.getElementById('pn-grid');
-    if (!g || !grid) return;
+    var wrap = document.querySelector('#tela-painel .pn-wrap');
+    if (!g || !wrap) return;
     estilos();
     var dias = g.diasMes, hoje = Math.min(g.hoje, dias);
     var esperado = g.meta > 0 ? g.meta * hoje / dias : 0;
@@ -173,37 +185,61 @@
 
     var c = document.createElement('div');
     c.id = 'pn-grupo';
-    var h = '<div class="mg-top"><h2>🎯 Meta do grupo · ' + mes + '</h2><small>Equipe ' + txt(g.gestor) + ' · ' +
-            g.membros.length + ' representante' + (g.membros.length === 1 ? '' : 's') + ' · ' + g.pedidos + (g.pedidos === 1 ? ' pedido' : ' pedidos') + '</small></div>';
-    h += '<div class="mg-hero"><b>' + brl(g.vendido) + '</b><span>' +
-         (g.meta > 0 ? 'de ' + brl(g.meta) + ' · <strong>' + p + '%</strong>' : 'meta do grupo ainda não cadastrada') + '</span>';
+    var h = '<div class="mg-lin"><span class="rot">🎯 Meta do grupo · ' + mes + '</span>' +
+            '<span class="val">' + brl(g.vendido) + ' <span>' +
+            (g.meta > 0 ? 'de ' + brl(g.meta) + ' · <b>' + p + '%</b>' : '· meta não cadastrada') + '</span></span>';
     if (g.meta > 0) {
       h += g.vendido >= esperado
-        ? '<span class="mg-st ok">✓ No ritmo da meta</span>'
-        : '<span class="mg-st baixo">⚠ Abaixo do ritmo · faltam ' + curto(esperado - g.vendido) + ' para o esperado de hoje</span>';
+        ? '<span class="mg-st ok">✓ No ritmo</span>'
+        : '<span class="mg-st baixo">⚠ Abaixo do ritmo</span>';
     }
-    h += '</div>';
+    h += '<button type="button" class="mg-olho" aria-expanded="false">👁 Ver detalhes</button></div>';
     if (g.meta > 0) {
       h += '<div class="mg-trk" aria-hidden="true"><div class="mg-fil" style="width:' + Math.min(p, 100) + '%"></div>' +
            '<div class="mg-mk" style="left:calc(' + Math.min(esperado / g.meta * 100, 100).toFixed(1) + '% - 1px)"><i>hoje</i></div></div>';
-      h += '<div class="mg-sub">' + (falta > 0
-        ? 'Faltam <b>' + brl(falta) + '</b>' + (restam > 0 ? ' em ' + restam + ' dia' + (restam === 1 ? '' : 's') + ' · cerca de <b>' + curto(falta / restam) + ' por dia</b>' : '')
-        : '🎉 Meta do grupo batida!') + '</div>';
     }
-    h += '<div class="mg-sec">Como está indo o mês</div>' +
-         '<div class="mg-leg"><span><i></i>Vendido acumulado</span>' + (g.meta > 0 ? '<span><i class="ref"></i>Ritmo para bater a meta</span>' : '') + '</div>';
     c.innerHTML = h;
-    grid.parentNode.insertBefore(c, grid);   // já na tela: o gráfico usa a largura real
-    var area = document.createElement('div'); c.appendChild(area);
-    graficoAcumulado(area, g);
-    var sec = document.createElement('div'); sec.className = 'mg-sec'; sec.textContent = 'Por representante';
-    c.appendChild(sec);
-    if (g.membros.some(function (m) { return m.meta > 0; })) {
-      var lg = document.createElement('div'); lg.className = 'mg-leg';
-      lg.innerHTML = '<span><i style="width:14px;height:8px;border:0;background:' + VERDE + ';border-radius:2px"></i>Vendido</span>' +
-                     '<span><i style="width:2px;height:12px;border:0;background:' + REF + '"></i>Meta de cada um</span>';
-      c.appendChild(lg);
+    wrap.insertBefore(c, wrap.firstChild);
+
+    var mais = document.createElement('div');
+    mais.className = 'mg-mais';
+    mais.hidden = true;
+    c.appendChild(mais);
+    var montado = false;
+    function montar() {
+      if (montado) return;
+      montado = true;
+      var t = '<div class="mg-sub">Equipe ' + txt(g.gestor) + ' · ' + g.membros.length + ' representante' + (g.membros.length === 1 ? '' : 's') +
+              ' · ' + g.pedidos + (g.pedidos === 1 ? ' pedido' : ' pedidos') + '</div>';
+      if (g.meta > 0) {
+        t += '<div class="mg-sub">' + (g.vendido < esperado ? 'Faltam <b>' + curto(esperado - g.vendido) + '</b> para o esperado de hoje. ' : '') +
+             (falta > 0
+               ? 'Para bater a meta faltam <b>' + brl(falta) + '</b>' + (restam > 0 ? ' em ' + restam + ' dia' + (restam === 1 ? '' : 's') + ' · cerca de <b>' + curto(falta / restam) + ' por dia</b>' : '')
+               : '🎉 Meta do grupo batida!') + '</div>';
+      }
+      t += '<div class="mg-sec">Como está indo o mês</div>' +
+           '<div class="mg-leg"><span><i></i>Vendido acumulado</span>' + (g.meta > 0 ? '<span><i class="ref"></i>Ritmo para bater a meta</span>' : '') + '</div>';
+      mais.innerHTML = t;
+      var area = document.createElement('div'); mais.appendChild(area);
+      graficoAcumulado(area, g);
+      var sec = document.createElement('div'); sec.className = 'mg-sec'; sec.textContent = 'Por representante';
+      mais.appendChild(sec);
+      if (g.membros.some(function (m) { return m.meta > 0; })) {
+        var lg = document.createElement('div'); lg.className = 'mg-leg';
+        lg.innerHTML = '<span><i style="width:14px;height:8px;border:0;background:' + VERDE + ';border-radius:2px"></i>Vendido</span>' +
+                       '<span><i style="width:2px;height:12px;border:0;background:' + REF + '"></i>Meta de cada um</span>';
+        mais.appendChild(lg);
+      }
+      barras(mais, g);
     }
-    barras(c, g);
+    var olho = c.querySelector('.mg-olho');
+    function abrir(v) {
+      mais.hidden = !v;
+      if (v) montar();                       // o gráfico só é desenhado quando aparece (precisa da largura)
+      olho.textContent = v ? '🙈 Ocultar' : '👁 Ver detalhes';
+      olho.setAttribute('aria-expanded', v ? 'true' : 'false');
+    }
+    olho.onclick = function () { var v = mais.hidden; abrir(v); gravarAberto(v); };
+    abrir(lerAberto());
   };
 })();
