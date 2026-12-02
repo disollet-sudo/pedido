@@ -741,6 +741,17 @@
       .then(function (res) {
         var alvo = document.querySelector('#tela-painel .pn-meta');
         if (!alvo || !res || res.status !== 'success') return;
+        // meta atual vinda da planilha (a do login pode estar desatualizada se a meta foi cadastrada depois)
+        var mv = document.getElementById('pn-meta-val');
+        if (mv) mv.textContent = res.meta ? brl(res.meta) : 'não cadastrada';
+        try {
+          var s2 = getSessao();
+          if (s2 && s2.usuario) {
+            s2.usuario.metas = s2.usuario.metas || [];
+            s2.usuario.metas[new Date().getMonth()] = res.meta || 0;
+            salvarSessao(s2);
+          }
+        } catch (e) {}
         limpar('pn-vendido');
         var pct = res.meta > 0 ? Math.round((res.vendido / res.meta) * 100) : null;
         var d = document.createElement('div');
