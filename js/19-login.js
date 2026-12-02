@@ -752,6 +752,7 @@
           res.pedidos + (res.pedidos === 1 ? ' pedido' : ' pedidos');
         if (pct !== null) d.querySelector('.fil').style.width = Math.min(pct, 100) + '%';
         alvo.appendChild(d);
+        if (res.grupo && window.renderMetaGrupo) window.renderMetaGrupo(res.grupo); // 23-meta-grupo.js
       })
       .catch(function () {});
   }
