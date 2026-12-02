@@ -504,8 +504,9 @@
     document.getElementById('av-ok').onclick = function () { limpar('aviso-itens'); };
   }
 
-  // ---------- meus orçamentos (abre a lista que o app já tem, por cima do painel) ----------
+  // ---------- meus orçamentos (lista do Drive, 22-meus-orcamentos.js; se faltar, a lista local) ----------
   function abrirOrcamentos() {
+    if (window.abrirMeusOrcamentos) return window.abrirMeusOrcamentos();
     if (typeof abrirModalOrcamentos !== 'function') { alert('Orçamentos indisponíveis.'); return; }
     abrirModalOrcamentos();
   }
@@ -535,7 +536,7 @@
   var MENU = [
     { icone: '🛒', titulo: 'Fazer pedido', desc: 'Localize o cliente, monte o carrinho e envie o pedido', acao: fazerPedido },
     { icone: '📦', titulo: 'Meus pedidos', desc: 'Acompanhe os pedidos enviados', acao: function () { if (window.abrirMeusPedidos) window.abrirMeusPedidos(); else alert('Meus pedidos indisponível.'); } },
-    { icone: '🧾', titulo: 'Meus orçamentos', desc: 'Orçamentos salvos para continuar editando', acao: abrirOrcamentos },
+    { icone: '🧾', titulo: 'Meus orçamentos', desc: 'Orçamentos salvos de cada representante', acao: abrirOrcamentos },
     { icone: '👥', titulo: 'Representantes', desc: 'Metas e vendas de cada representante', perfis: ['GESTOR', 'ADMIN'], acao: function () { if (window.abrirRepresentantes) window.abrirRepresentantes(); else alert('Representantes indisponível.'); } }
   ];
 
