@@ -35,7 +35,9 @@
   #caixa{position:relative;margin:0 auto;background:#fff;border:1px solid var(--line);width:320px;height:200px}
   #stage{position:absolute;inset:0;overflow:hidden}
   #overlay{position:absolute;inset:0;z-index:5;touch-action:none;cursor:crosshair}
-  #espera{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--muted);z-index:6;pointer-events:none}
+  #espera{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:var(--muted);z-index:6;pointer-events:none;text-align:center;padding:12px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-left:6px;background:#e5e7eb;color:var(--muted);vertical-align:middle}
+  .tag.tx{background:#d1fae5;color:var(--ok)}
 </style>
 </head>
 <body>
@@ -52,9 +54,10 @@
   </section>
 
   <section id="lista" hidden>
-    <h2 style="margin-top:0">Pedidos de ajuda</h2>
+    <h2 style="margin-top:0">Online agora <span id="qtd" style="color:var(--muted);font-weight:400"></span></h2>
+    <input id="filtro" type="search" placeholder="Buscar por nome, usuário ou código" autocomplete="off" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;margin-bottom:10px">
     <ul id="itens"></ul>
-    <p id="vazio" style="color:var(--muted)">Nenhum pedido de ajuda no momento.</p>
+    <p id="vazio" style="color:var(--muted)">Ninguém usando o app neste momento.</p>
   </section>
 
   <section id="tela" hidden>
@@ -64,8 +67,8 @@
       <span id="status"></span>
       <button id="rs" title="Pede ao app uma foto nova da tela">Atualizar tela</button>
       <div class="grupo">
-        <button id="m-apontar" class="on">Apontar</button>
-        <button id="m-controlar">Controlar</button>
+        <button id="m-apontar">Apontar</button>
+        <button id="m-controlar" class="on">Controlar</button>
       </div>
     </div>
     <div class="barra" id="digitar" hidden>
@@ -117,22 +120,49 @@ auth.onAuthStateChanged(function (u) {
   if (!u) { fechar(); $('lista').hidden = true; $('tela').hidden = true; db.ref('suporte/meta').off(); return; }
   $('lista').hidden = false;
   db.ref('suporte/meta').on('value', function (s) { metas = s.val() || {}; renderLista(); },
-    function () { $('vazio').hidden = false; $('vazio').textContent = 'Este usuário não tem permissão para ver os pedidos.'; });
+    function () { $('vazio').hidden = false; $('vazio').textContent = 'Este usuário não tem permissão para ver quem está online.'; });
 });
 
 function fmt(seg) { return seg < 60 ? seg + ' s' : seg < 3600 ? Math.round(seg / 60) + ' min' : Math.round(seg / 3600) + ' h'; }
+var ONLINE_SEG = 45;          // sem batida há mais que isso = saiu do app
+var LIMPAR_SEG = 24 * 3600;   // registros parados há mais de 1 dia são apagados
+var PERFIL = { ADMIN: 'Administrador', GESTOR: 'Gestor', REPRESENTANTE: 'Representante' };
+
+function semAcento(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase(); }
+$('filtro').oninput = function () { renderLista(); };
 
 function renderLista() {
   var ul = $('itens'); ul.innerHTML = '';
-  var ids = Object.keys(metas).sort(function (a, b) { return (metas[b].vistoEm || 0) - (metas[a].vistoEm || 0); });
+  var q = semAcento($('filtro').value.trim());
+  var vivos = Object.keys(metas).filter(function (id) {
+    var m = metas[id] || {}, seg = (agora() - (m.vistoEm || 0)) / 1000;
+    if (seg > LIMPAR_SEG && !(cur && cur.sid === id)) db.ref('suporte/meta/' + id).remove(); // faxina
+    return seg < ONLINE_SEG;
+  });
+  vivos.sort(function (a, b) {
+    var ma = metas[a], mb = metas[b];
+    return (mb.logado ? 1 : 0) - (ma.logado ? 1 : 0) || String(ma.nome || '').localeCompare(String(mb.nome || ''));
+  });
+  var ids = !q ? vivos : vivos.filter(function (id) {
+    var m = metas[id]; return semAcento([m.nome, m.usuario, m.codigo, m.perfil].join(' ')).indexOf(q) >= 0;
+  });
+  $('qtd').textContent = '(' + vivos.length + ')';
   $('vazio').hidden = ids.length > 0;
-  if (ids.length === 0) $('vazio').textContent = 'Nenhum pedido de ajuda no momento.';
+  $('vazio').textContent = vivos.length ? 'Ninguém encontrado com essa busca.' : 'Ninguém usando o app neste momento.';
   ids.forEach(function (id) {
-    var m = metas[id], seg = Math.max(0, Math.round((agora() - (m.vistoEm || 0)) / 1000)), vivo = seg < 30;
-    var li = document.createElement('li'); li.className = vivo ? 'vivo' : '';
-    li.innerHTML = '<div><b></b><small></small></div><button type="button">Ver tela</button>';
-    li.querySelector('b').textContent = m.nome || 'Sem nome';
-    li.querySelector('small').textContent = 'Código ' + (m.codigo || '') + ', ' + (vivo ? 'ao vivo' : 'visto há ' + fmt(seg)) + ', tela ' + (m.tela || '');
+    var m = metas[id];
+    var li = document.createElement('li'); li.className = 'vivo';
+    li.innerHTML = '<div><b></b><span class="tag"></span><small></small></div><button type="button" class="on">Ver e controlar</button>';
+    li.querySelector('b').textContent = m.logado ? (m.nome || m.usuario || 'Sem nome') : 'Na tela de login';
+    var tag = li.querySelector('.tag');
+    if (m.transmitindo) { tag.textContent = 'em atendimento'; tag.className = 'tag tx'; }
+    else tag.textContent = m.logado ? (PERFIL[m.perfil] || m.perfil || '') : 'sem login';
+    if (!tag.textContent) tag.remove();
+    var partes = [];
+    if (m.usuario) partes.push('Usuário ' + m.usuario);
+    if (m.codigo && m.codigo !== m.usuario) partes.push('Código ' + m.codigo);
+    partes.push((m.aparelho || 'aparelho') + ' ' + (m.tela || ''));
+    li.querySelector('small').textContent = partes.join(' · ');
     li.querySelector('button').onclick = function () { abrir(id); };
     ul.appendChild(li);
   });
@@ -140,38 +170,56 @@ function renderLista() {
 setInterval(renderLista, 5000);
 
 // ---------- ver a tela ----------
+// Pede ao app para transmitir (cmd/<sid>/ver) e renova o pedido a cada 10 s.
+// Se este painel fechar ou cair, o próprio Firebase apaga o pedido (onDisconnect)
+// e o app para de transmitir sozinho.
+var tVer = null;
+function pedirTela(id) {
+  var ref = db.ref('suporte/cmd/' + id + '/ver');
+  ref.onDisconnect().remove();
+  function renovar() { if (cur && cur.sid === id) ref.set({ em: firebase.database.ServerValue.TIMESTAMP, por: (auth.currentUser && auth.currentUser.email) || '' }); }
+  renovar();
+  clearInterval(tVer); tVer = setInterval(renovar, 10000);
+}
+
 function abrir(id) {
   fechar();
   cur = { sid: id, scale: 1, vw: 0, vh: 0, ts: 0, fila: Promise.resolve(), acc: { dx: 0, dy: 0, x: 0, y: 0 } };
-  $('lista').hidden = true; $('tela').hidden = false; $('espera').hidden = false;
-  setModo('apontar');
-  rp = new rrweb.Replayer([], { root: $('stage'), liveMode: true, mouseTail: false, showWarning: true });
+  $('lista').hidden = true; $('tela').hidden = false;
+  $('espera').hidden = false; $('espera').textContent = 'Conectando… o app começa a enviar a tela em até 5 segundos.';
+  setModo('controlar');
+  rp = new rrweb.Replayer([], { root: $('stage'), liveMode: true, mouseTail: false, showWarning: false });
   rp.on('resize', function (d) { cur.vw = d.width; cur.vh = d.height; $('espera').hidden = true; ajustar(); });
   rp.startLive(Date.now());
 
-  refEv = db.ref('suporte/ev/' + id);
-  refEv.on('child_added', function (s) {
-    var v = s.val(); if (!v || !v.e || !cur) return;
-    var f = cur; // a fila mantém a ordem dos lotes mesmo com a descompressão assíncrona
-    f.fila = f.fila.then(function () { return descomprimir(v); }).then(function (txt) {
-      if (cur !== f || !rp) return;
-      JSON.parse(txt).forEach(function (ev) {
-        f.ts = Math.max(Date.now(), f.ts + 1); // relógio do aparelho do usuário pode estar diferente: usa o daqui
-        ev.timestamp = f.ts;
-        rp.addEvent(ev);
-      });
-    }).catch(function () {});
+  var f = cur;
+  // limpa restos de uma transmissão anterior antes de pedir a tela nova
+  db.ref('suporte/ev/' + id).remove().catch(function () {}).then(function () {
+    if (cur !== f) return;
+    db.ref('suporte/cmd/' + id + '/acoes').remove();
+    pedirTela(id);
+    refEv = db.ref('suporte/ev/' + id);
+    refEv.on('child_added', function (s) {
+      var v = s.val(); if (!v || !v.e || cur !== f) return;
+      f.fila = f.fila.then(function () { return descomprimir(v); }).then(function (txt) {
+        if (cur !== f || !rp) return;
+        JSON.parse(txt).forEach(function (ev) {
+          f.ts = Math.max(Date.now(), f.ts + 1); // relógio do aparelho do usuário pode estar diferente: usa o daqui
+          ev.timestamp = f.ts;
+          rp.addEvent(ev);
+        });
+      }).catch(function () {});
+    });
   });
 
   refMeta = db.ref('suporte/meta/' + id);
   refMeta.on('value', function (s) {
     var m = s.val();
-    if (!m) { $('status').textContent = 'Sessão encerrada'; db.ref('suporte/cmd/' + id).remove(); return; }
-    $('quem').textContent = (m.nome || 'Sem nome') + ' (' + (m.codigo || '') + ')';
-    var ok = !!m.controle;
-    $('m-controlar').disabled = !ok;
-    if (!ok && modo === 'controlar') setModo('apontar');
-    $('status').textContent = ok ? 'Controle liberado pelo usuário' : 'Só apontar: o usuário não liberou o controle';
+    if (!m) { $('status').textContent = 'O usuário saiu do app'; return; }
+    $('quem').textContent = (m.logado ? (m.nome || m.usuario) : 'Tela de login') + (m.codigo ? ' (' + m.codigo + ')' : '');
+    var seg = Math.round((agora() - (m.vistoEm || 0)) / 1000);
+    $('status').textContent = seg > ONLINE_SEG ? 'Sem sinal do aparelho há ' + fmt(seg)
+      : m.transmitindo ? 'Ao vivo · ' + (m.aparelho || '') : 'Aguardando o app…';
   });
 }
 
@@ -185,11 +233,18 @@ function descomprimir(v) {
 }
 
 function fechar() {
+  clearInterval(tVer); tVer = null;
+  if (cur) {
+    var r = db.ref('suporte/cmd/' + cur.sid);
+    r.child('ver').onDisconnect().cancel();
+    r.remove(); // avisa o app para parar de transmitir
+  }
   if (refEv) refEv.off(); if (refMeta) refMeta.off();
   refEv = refMeta = null;
   if (rp) { try { rp.destroy(); } catch (e) {} rp = null; }
   $('stage').innerHTML = ''; cur = null; dn = null;
 }
+window.addEventListener('beforeunload', fechar);
 
 $('voltar').onclick = function () { fechar(); $('tela').hidden = true; $('lista').hidden = false; };
 
