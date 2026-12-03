@@ -183,6 +183,7 @@
 
   // ---------- login ----------
   function mostrarLogin() {
+    if (window.ConsultaPrecos) window.ConsultaPrecos.sair();
     limpar('tela-painel'); limpar('tela-escolha'); limpar('tela-cliente');
     botaoVoltar(false);
     document.body.classList.add('fora-do-pedido');
@@ -675,10 +676,19 @@
     { icone: '🛒', titulo: 'Fazer pedido', desc: 'Localize o cliente, monte o carrinho e envie o pedido', acao: fazerPedido },
     { icone: '📦', titulo: 'Meus pedidos', desc: 'Acompanhe os pedidos enviados', acao: function () { if (window.abrirMeusPedidos) window.abrirMeusPedidos(); else alert('Meus pedidos indisponível.'); } },
     { icone: '🧾', titulo: 'Meus orçamentos', desc: 'Orçamentos salvos de cada representante', acao: abrirOrcamentos },
+    { icone: '💲', titulo: 'Ver preços', desc: 'Consulte o preço dos itens por UF e prazo', acao: verPrecos },
     { icone: '👥', titulo: 'Representantes', desc: 'Metas e vendas de cada representante', perfis: ['GESTOR', 'ADMIN'], acao: function () { if (window.abrirRepresentantes) window.abrirRepresentantes(); else alert('Representantes indisponível.'); } }
   ];
 
+  // Consulta de preços (24-consulta-precos.js): abre a tela dos itens sem carrinho
+  function verPrecos() {
+    if (!window.ConsultaPrecos) return alert('Consulta de preços indisponível. Atualize a página.');
+    abrirPedido();
+    window.ConsultaPrecos.entrar();
+  }
+
   function mostrarPainel() {
+    if (window.ConsultaPrecos) window.ConsultaPrecos.sair();
     var sess = getSessao();
     if (!sess) return mostrarLogin();
     botaoVoltar(false);
