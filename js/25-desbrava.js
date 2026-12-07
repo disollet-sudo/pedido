@@ -14,7 +14,7 @@
 
   var css = document.createElement('style');
   css.textContent =
-    '#dz-fundo{position:fixed;inset:0;background:rgba(20,28,40,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px}' +
+    '#dz-fundo{position:fixed;inset:0;background:rgba(20,28,40,.55);z-index:1000000;display:flex;align-items:center;justify-content:center;padding:12px}' +
     '#dz-caixa{background:#fff;border-radius:14px;width:100%;max-width:1200px;height:94vh;position:relative;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.3)}' +
     '#dz-caixa iframe{width:100%;height:100%;border:0;display:block}' +
     '#dz-x{position:absolute;top:10px;right:12px;z-index:2;border:0;background:#fff;font-size:26px;line-height:1;cursor:pointer;color:#6b7380;border-radius:50%;width:34px;height:34px}' +
