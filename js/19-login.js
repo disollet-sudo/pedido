@@ -672,12 +672,14 @@
 
   // Para novos itens do menu, acrescente aqui. Sem "acao" aparece como "Em breve".
   // "perfis" (opcional): só esses perfis veem o botão.
+  // "so: 'desbrava'": só os usuários listados em 25-desbrava.js veem o botão.
   var MENU = [
     { icone: '🛒', titulo: 'Fazer pedido', desc: 'Localize o cliente, monte o carrinho e envie o pedido', acao: fazerPedido },
     { icone: '📦', titulo: 'Meus pedidos', desc: 'Acompanhe os pedidos enviados', acao: function () { if (window.abrirMeusPedidos) window.abrirMeusPedidos(); else alert('Meus pedidos indisponível.'); } },
     { icone: '🧾', titulo: 'Meus orçamentos', desc: 'Orçamentos salvos de cada representante', acao: abrirOrcamentos },
     { icone: '💲', titulo: 'Ver preços', desc: 'Consulte o preço dos itens por UF e prazo', acao: verPrecos },
-    { icone: '👥', titulo: 'Representantes', desc: 'Metas e vendas de cada representante', perfis: ['GESTOR', 'ADMIN'], acao: function () { if (window.abrirRepresentantes) window.abrirRepresentantes(); else alert('Representantes indisponível.'); } }
+    { icone: '👥', titulo: 'Representantes', desc: 'Metas e vendas de cada representante', perfis: ['GESTOR', 'ADMIN'], acao: function () { if (window.abrirRepresentantes) window.abrirRepresentantes(); else alert('Representantes indisponível.'); } },
+    { icone: '🧭', titulo: 'Desbrava Di Solle', desc: 'Prospecção: chamados, orçamentos, pedidos e tempo no app', so: 'desbrava', acao: function () { if (window.abrirDesbrava) window.abrirDesbrava(); else alert('Desbrava indisponível. Atualize a página.'); } }
   ];
 
   // Consulta de preços (24-consulta-precos.js): abre a tela dos itens sem carrinho
@@ -724,6 +726,7 @@
     var grid = document.getElementById('pn-grid');
     MENU.forEach(function (m) {
       if (m.perfis && m.perfis.indexOf(u.perfil) < 0) return;   // botão restrito a certos perfis
+      if (m.so === 'desbrava' && !(window.podeVerDesbrava && window.podeVerDesbrava(u))) return; // só usuários do 25-desbrava.js
       var ativo = !!m.acao && !(semCodigo && m.acao === fazerPedido);
       var b = document.createElement('button');
       b.className = 'pn-tile' + (ativo ? '' : ' off');
