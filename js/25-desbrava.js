@@ -8,7 +8,7 @@
    Usado pelo 19-login.js (menu do painel).
    ============================================= */
 (function () {
-  var URL_DESBRAVA = 'https://disollet-sudo.github.io/Funil-de-vendas/relatorio.html?embed=1';
+  var URL_DESBRAVA = 'https://disollet-sudo.github.io/Funil-de-vendas/relatorio.html?embed=1&v=20261207-2';
   // login do app de pedidos (ou primeiro nome) que vê o botão
   window.USUARIOS_DESBRAVA = ['roana'];
 
