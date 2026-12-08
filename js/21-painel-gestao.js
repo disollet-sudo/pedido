@@ -226,16 +226,22 @@
     if (!ehGestao(s)) { box.innerHTML = ''; return; }
     estilos();
     if (box.parentNode) box.parentNode.classList.add('pg-duas');
-    box.innerHTML = '<div class="pg-card pg-load"><div class="pg-spin"></div>Carregando o resumo do mês...</div>';
+    // duas caixas: Top 5 de vendas (aqui) e Top 5 de acessos (25-acessos.js)
+    var top = document.getElementById('pg-top5-box');
+    if (!top) {
+      box.innerHTML = '<div id="pg-top5-box"></div><div id="pg-acessos-box"></div>';
+      top = document.getElementById('pg-top5-box');
+    }
+    top.innerHTML = '<div class="pg-card pg-load"><div class="pg-spin"></div>Carregando o resumo do mês...</div>';
     buscar(null, false)
       .then(function (res) {
-        var b = document.getElementById('pn-gestao');
+        var b = document.getElementById('pg-top5-box');
         if (!b) return;
         desenharTop5(b, res);
         atualizarCabecalho(res);
       })
       .catch(function (e) {
-        var b = document.getElementById('pn-gestao');
+        var b = document.getElementById('pg-top5-box');
         if (!b) return;
         b.innerHTML = '<div class="pg-card">' + erroHtml(e, 'pg-retry', 'Não consegui carregar o resumo do mês.') + '</div>';
         var r = document.getElementById('pg-retry');
@@ -380,6 +386,16 @@
       });
   }
 
+  // A lista "Pedido para quem?" usa a equipe guardada no login; mantém ela em dia.
+  function mexerEquipeSessao(fn) {
+    try {
+      var s = sessao();
+      if (!s || !window.Sessao.salvar) return;
+      s.equipe = fn(s.equipe || []);
+      window.Sessao.salvar(s);
+    } catch (e) {}
+  }
+
   // ---------- adicionar representante ----------
   function abrirFormAdicionar(res) {
     var box = document.getElementById('pg-form-box');
@@ -427,6 +443,10 @@
             throw e;
           }
           cache = {};
+          mexerEquipeSessao(function (eq) {
+            return eq.filter(function (x) { return x.codigoRepre !== cod; })
+              .concat([{ usuario: cod, nome: nome, codigoRepre: cod, gestor: corpo.gestor || '', metas: [] }]);
+          });
           var aviso = (r.reativado ? nome + ' foi reativado ✓' : nome + ' adicionado ✓') +
             ' · login: ' + cod + (r.senhaPadrao ? ' · senha: ' + cod : '');
           carregarModal(true).then(function () { status(aviso); });
@@ -473,6 +493,9 @@
           }
           fecharConfirmacao();
           cache = {};
+          mexerEquipeSessao(function (eq) {
+            return eq.filter(function (x) { return !(x.codigoRepre === cod && x.nome === nome); });
+          });
           carregarModal(true).then(function () { status(nome + ' excluído ✓'); });
           montar();
         })

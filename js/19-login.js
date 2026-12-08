@@ -75,6 +75,7 @@
     '#es-lista{max-height:50vh;overflow:auto}' +
     '.es-item{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #e3e3e3;border-radius:8px;margin-bottom:8px;cursor:pointer;font-size:14px}' +
     '.es-item:hover{border-color:#1D9E75;background:#f4fbf8}.es-item.off{opacity:.5;cursor:default}.es-item span{color:#888}' +
+    '.es-item.es-atual{border-color:#1D9E75;background:#E1F5EE}.es-item.es-atual span{color:#0f6e56;font-weight:bold}' +
     // localizar cliente
     '.cl-busca{display:flex;gap:8px;margin-bottom:10px}' +
     '.cl-busca input{flex:1;margin-bottom:0;min-width:0}' +
@@ -140,7 +141,11 @@
     salvarSessao(s);
   }
 
-  window.Sessao = { get: getSessao, sair: sair, marcarRepre: marcarRepre, api: urlApi };
+  function aparelho() {
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ? 'celular' : 'computador';
+  }
+
+  window.Sessao = { get: getSessao, sair: sair, marcarRepre: marcarRepre, api: urlApi, salvar: salvarSessao, aparelho: aparelho };
 
   function definirRepre(cod) {
     try { CODIGO_REPRE = cod || ''; } catch (e) {}
@@ -205,7 +210,7 @@
       var u = document.getElementById('lg-user').value, s = document.getElementById('lg-pass').value;
       btn.disabled = true; btn.textContent = 'Entrando...';
       fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                   body: JSON.stringify({ acao: 'login', usuario: u, senha: s }) })
+                   body: JSON.stringify({ acao: 'login', usuario: u, senha: s, aparelho: aparelho() }) })
         .then(function (r) { return r.json(); })
         .then(function (res) {
           if (res.status !== 'success') throw new Error(res.message || 'Falha no login.');
@@ -248,9 +253,10 @@
         if (q && (r.nome + ' ' + r.codigoRepre).toLowerCase().indexOf(q) < 0) return;
         achou++;
         var d = document.createElement('div');
-        d.className = 'es-item' + (r.codigoRepre ? '' : ' off');
+        var atual = sess.repre && sess.repre.codigo && sess.repre.codigo === r.codigoRepre;
+        d.className = 'es-item' + (r.codigoRepre ? '' : ' off') + (atual ? ' es-atual' : '');
         var n = document.createElement('b'); n.textContent = r.nome;
-        var c = document.createElement('span'); c.textContent = r.codigoRepre || 'sem código';
+        var c = document.createElement('span'); c.textContent = (r.codigoRepre || 'sem código') + (atual ? ' · último escolhido' : '');
         d.appendChild(n); d.appendChild(c);
         if (r.codigoRepre) d.onclick = function () {
           marcarRepre(r);
@@ -666,7 +672,7 @@
     var sess = getSessao();
     if (!sess) return mostrarLogin();
     if (sess.usuario.perfil === 'REPRESENTANTE') return abrirClientes();
-    if (sess.repre && sess.repre.codigo) { definirRepre(sess.repre.codigo); return abrirClientes(); }
+    // gestor/admin: sempre pergunta para quem é o pedido (o último escolhido vem marcado)
     abrirEscolha();
   }
 
@@ -678,6 +684,7 @@
     { icone: '📦', titulo: 'Meus pedidos', desc: 'Acompanhe os pedidos enviados', acao: function () { if (window.abrirMeusPedidos) window.abrirMeusPedidos(); else alert('Meus pedidos indisponível.'); } },
     { icone: '🧾', titulo: 'Meus orçamentos', desc: 'Orçamentos salvos de cada representante', acao: abrirOrcamentos },
     { icone: '💲', titulo: 'Ver preços', desc: 'Consulte o preço dos itens por UF e prazo', acao: verPrecos },
+    { icone: '📈', titulo: 'Acessos', desc: 'Quem entrou no app, quantas vezes e quando', perfis: ['GESTOR', 'ADMIN'], acao: function () { if (window.abrirAcessos) window.abrirAcessos(); else alert('Acessos indisponível. Atualize a página.'); } },
     { icone: '👥', titulo: 'Representantes', desc: 'Metas e vendas de cada representante', perfis: ['GESTOR', 'ADMIN'], acao: function () { if (window.abrirRepresentantes) window.abrirRepresentantes(); else alert('Representantes indisponível.'); } },
     { icone: '🧭', titulo: 'Desbrava Di Solle', desc: 'Prospecção: chamados, orçamentos, pedidos e tempo no app', so: 'desbrava', acao: function () { if (window.abrirDesbrava) window.abrirDesbrava(); else alert('Desbrava indisponível. Atualize a página.'); } }
   ];

@@ -37,7 +37,7 @@
     st.id = 'mo-style';
     st.textContent =
       '#mo-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:100000;display:flex;align-items:flex-end;justify-content:center;font-family:Arial,sans-serif}' +
-      '#mo-box{background:#fff;width:100%;max-width:580px;max-height:90vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden}' +
+      '#mo-box{background:#fff;width:100%;max-width:640px;max-height:92vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden}' +
       '@media(min-width:600px){#mo-overlay{align-items:center}#mo-box{border-radius:16px}}' +
       '.mo-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #e5e5e5;font-weight:bold;font-size:17px;color:#0f6e56}' +
       '.mo-x{border:none;background:none;font-size:26px;line-height:1;cursor:pointer;color:#666;padding:2px 8px}' +
@@ -55,7 +55,20 @@
       '.mo-data{font-size:13px;color:#0f6e56;font-weight:bold}' +
       '.mo-pdf{background:#1D9E75;color:#fff;text-decoration:none;font-weight:bold;font-size:13px;padding:7px 14px;border-radius:8px;white-space:nowrap}' +
       '.mo-vazio,.mo-erro{text-align:center;padding:30px 10px;color:#555;font-size:15px}' +
-      '.mo-erro button{margin-top:12px;background:#1D9E75;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:bold;cursor:pointer}';
+      '.mo-erro button{margin-top:12px;background:#1D9E75;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:bold;cursor:pointer}' +
+      // filtros (iguais aos de Meus pedidos)
+      '.mo-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}' +
+      '@media(min-width:560px){.mo-filtros{grid-template-columns:repeat(3,minmax(0,1fr))}}' +
+      '.mo-filtros label{font-size:11px;color:#666;display:flex;flex-direction:column;gap:3px}' +
+      '.mo-filtros label[hidden]{display:none}' +
+      '.mo-filtros select,.mo-filtros input{padding:8px;border:1px solid #ccc;border-radius:8px;font-size:14px;background:#fff;font-family:inherit;min-width:0;width:100%;box-sizing:border-box}' +
+      '.mo-filtros .mo-ativo{border-color:#1D9E75;background:#f4fbf8}' +
+      '.mo-mais{background:none;border:0;color:#0f6e56;font-size:13px;font-weight:bold;cursor:pointer;padding:0;font-family:inherit}' +
+      '.mo-barra{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 8px;flex-wrap:wrap}' +
+      '.mo-limpar{background:none;border:0;color:#c0392b;font-size:13px;cursor:pointer;text-decoration:underline;padding:0;font-family:inherit}' +
+      '.mo-tot{display:flex;gap:8px;flex-wrap:wrap;margin:2px 0 10px}' +
+      '.mo-chip{background:#f1f5f3;border-radius:20px;padding:4px 10px;font-size:12px;color:#444}' +
+      '.mo-chip b{color:#0f6e56}';
     document.head.appendChild(st);
   }
 
@@ -125,25 +138,123 @@
     }).join('');
   }
 
+  // ---------- filtros (iguais aos de Meus pedidos) ----------
+  var MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+  var filtros = { q: '', mes: '', rep: '', cli: '', de: '', ate: '', ordem: 'recentes', mais: false };
+
+  function isoData(p) {
+    var m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(p.data || '');
+    return m ? m[3] + '-' + m[2] + '-' + m[1] : '';
+  }
+
+  function aplicarFiltros(lista) {
+    var q = norm(filtros.q.trim());
+    var f = lista.filter(function (p) {
+      var d = isoData(p);
+      var semCli = p.cliente === 'Sem cliente vinculado';
+      if (q && norm(p.cliente + ' ' + p.rep + ' ' + p.codigo).indexOf(q) < 0) return false;
+      if (filtros.mes && d.substr(0, 7) !== filtros.mes) return false;
+      if (filtros.rep && p.codigo !== filtros.rep) return false;
+      if (filtros.cli === 'com' && semCli) return false;
+      if (filtros.cli === 'sem' && !semCli) return false;
+      if (filtros.de && d < filtros.de) return false;
+      if (filtros.ate && d > filtros.ate) return false;
+      return true;
+    });
+    var ord = {
+      recentes: function (a, b) { return (isoData(b).localeCompare(isoData(a))) || (b.ts - a.ts); },
+      antigos: function (a, b) { return (isoData(a).localeCompare(isoData(b))) || (a.ts - b.ts); },
+      cliente: function (a, b) { return String(a.cliente).localeCompare(String(b.cliente)); },
+      rep: function (a, b) { return String(a.rep).localeCompare(String(b.rep)) || (b.ts - a.ts); }
+    }[filtros.ordem];
+    if (ord) f.sort(ord);
+    return f;
+  }
+
+  function filtrosAtivos() {
+    return !!(filtros.q || filtros.mes || filtros.rep || filtros.cli || filtros.de || filtros.ate || filtros.ordem !== 'recentes');
+  }
+
   function mostrarLista(lista) {
     dadosAtuais = lista;
     if (!lista.length) {
       corpo('<div class="mo-vazio">Nenhum orçamento salvo ainda.</div>');
       return;
     }
-    corpo(
-      '<input class="mo-busca" id="mo-busca" placeholder="Buscar por cliente ou representante" autocomplete="off">' +
-      '<div class="mo-sum" id="mo-sum"></div><div id="mo-itens"></div>'
-    );
-    function desenhar() {
-      var q = norm(document.getElementById('mo-busca').value.trim());
-      var f = !q ? dadosAtuais : dadosAtuais.filter(function (p) {
-        return norm(p.cliente + ' ' + p.rep).indexOf(q) >= 0;
-      });
-      document.getElementById('mo-sum').textContent = f.length + (f.length === 1 ? ' orçamento' : ' orçamentos');
-      document.getElementById('mo-itens').innerHTML = itensHtml(f);
+    var vistos = {}, reps = {};
+    lista.forEach(function (p) { var d = isoData(p); if (d) vistos[d.substr(0, 7)] = true; reps[p.codigo] = p.rep; });
+    var meses = Object.keys(vistos).sort().reverse().map(function (k) {
+      return { v: k, t: MESES[parseInt(k.substr(5, 2), 10) - 1] + '/' + k.substr(0, 4) };
+    });
+    if (filtros.mes && !vistos[filtros.mes]) filtros.mes = '';
+    var codigos = Object.keys(reps).sort(function (a, b) { return String(reps[a]).localeCompare(String(reps[b])); });
+    if (filtros.rep && !reps[filtros.rep]) filtros.rep = '';
+
+    function sel(id, rotulo, opcoes, valor) {
+      return '<label>' + rotulo + '<select id="' + id + '">' + opcoes.map(function (o) {
+        return '<option value="' + esc(o.v) + '"' + (o.v === valor ? ' selected' : '') + '>' + esc(o.t) + '</option>';
+      }).join('') + '</select></label>';
     }
-    document.getElementById('mo-busca').oninput = desenhar;
+
+    corpo(
+      '<input class="mo-busca" id="mo-busca" placeholder="Buscar por cliente, representante ou código" autocomplete="off" value="' + esc(filtros.q) + '">' +
+      '<div class="mo-filtros">' +
+        sel('mo-f-mes', 'Mês', [{ v: '', t: 'Todos os meses' }].concat(meses), filtros.mes) +
+        (codigos.length > 1 ? sel('mo-f-rep', 'Representante', [{ v: '', t: 'Todos' }].concat(codigos.map(function (c) { return { v: c, t: reps[c] + ' (' + c + ')' }; })), filtros.rep) : '') +
+        sel('mo-f-cli', 'Cliente', [{ v: '', t: 'Todos' }, { v: 'com', t: 'Com cliente vinculado' }, { v: 'sem', t: 'Sem cliente vinculado' }], filtros.cli) +
+        sel('mo-f-ordem', 'Ordenar por', [{ v: 'recentes', t: 'Mais recentes' }, { v: 'antigos', t: 'Mais antigos' }, { v: 'cliente', t: 'Cliente (A–Z)' }]
+          .concat(codigos.length > 1 ? [{ v: 'rep', t: 'Representante (A–Z)' }] : []), filtros.ordem) +
+        '<label id="mo-l-de"' + (filtros.mais ? '' : ' hidden') + '>De<input type="date" id="mo-f-de" value="' + esc(filtros.de) + '"></label>' +
+        '<label id="mo-l-ate"' + (filtros.mais ? '' : ' hidden') + '>Até<input type="date" id="mo-f-ate" value="' + esc(filtros.ate) + '"></label>' +
+      '</div>' +
+      '<div class="mo-barra"><button type="button" class="mo-mais" id="mo-mais">' + (filtros.mais ? '− Menos filtros' : '＋ Filtrar por período') + '</button>' +
+        '<button type="button" class="mo-limpar" id="mo-limpar" hidden>Limpar filtros</button></div>' +
+      '<div class="mo-tot" id="mo-sum"></div><div id="mo-itens"></div>'
+    );
+
+    function desenhar() {
+      var f = aplicarFiltros(dadosAtuais);
+      var semCli = f.filter(function (p) { return p.cliente === 'Sem cliente vinculado'; }).length;
+      var nReps = {};
+      f.forEach(function (p) { nReps[p.codigo] = true; });
+      document.getElementById('mo-sum').innerHTML =
+        '<span class="mo-chip"><b>' + f.length + '</b> ' + (f.length === 1 ? 'orçamento' : 'orçamentos') + '</span>' +
+        (codigos.length > 1 && f.length ? '<span class="mo-chip"><b>' + Object.keys(nReps).length + '</b> representante(s)</span>' : '') +
+        (semCli ? '<span class="mo-chip"><b>' + semCli + '</b> sem cliente</span>' : '');
+      document.getElementById('mo-itens').innerHTML = f.length ? itensHtml(f) : '<div class="mo-vazio">Nenhum orçamento com esses filtros.</div>';
+      [['mo-f-mes', filtros.mes], ['mo-f-rep', filtros.rep], ['mo-f-cli', filtros.cli], ['mo-f-de', filtros.de], ['mo-f-ate', filtros.ate],
+       ['mo-f-ordem', filtros.ordem !== 'recentes']].forEach(function (x) {
+        var el = document.getElementById(x[0]);
+        if (el) el.classList.toggle('mo-ativo', !!x[1]);
+      });
+      document.getElementById('mo-limpar').hidden = !filtrosAtivos();
+    }
+
+    document.getElementById('mo-busca').oninput = function () { filtros.q = this.value; desenhar(); };
+    [['mo-f-mes', 'mes'], ['mo-f-rep', 'rep'], ['mo-f-cli', 'cli'], ['mo-f-ordem', 'ordem'], ['mo-f-de', 'de'], ['mo-f-ate', 'ate']].forEach(function (x) {
+      var el = document.getElementById(x[0]);
+      if (el) el.onchange = function () {
+        filtros[x[1]] = this.value;
+        if (x[1] === 'mes' && this.value) {
+          filtros.de = filtros.ate = '';
+          document.getElementById('mo-f-de').value = document.getElementById('mo-f-ate').value = '';
+        } else if ((x[1] === 'de' || x[1] === 'ate') && this.value && filtros.mes) {
+          filtros.mes = '';
+          document.getElementById('mo-f-mes').value = '';
+        }
+        desenhar();
+      };
+    });
+    document.getElementById('mo-mais').onclick = function () {
+      filtros.mais = !filtros.mais;
+      document.getElementById('mo-l-de').hidden = document.getElementById('mo-l-ate').hidden = !filtros.mais;
+      this.textContent = filtros.mais ? '− Menos filtros' : '＋ Filtrar por período';
+    };
+    document.getElementById('mo-limpar').onclick = function () {
+      var mais = filtros.mais;
+      filtros = { q: '', mes: '', rep: '', cli: '', de: '', ate: '', ordem: 'recentes', mais: mais };
+      mostrarLista(dadosAtuais);
+    };
     desenhar();
   }
 
