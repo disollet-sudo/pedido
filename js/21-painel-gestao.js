@@ -102,7 +102,26 @@
       '.pg-baixo{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:#777}' +
       '.pg-salvar{background:#1D9E75;color:#fff;border:0;border-radius:8px;padding:8px 18px;font-size:14px;font-weight:bold;cursor:pointer;flex:none}' +
       '.pg-salvar:disabled{background:#cfd8d4;cursor:default}' +
-      '.pg-auto{background:none;border:0;color:#1D9E75;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}';
+      '.pg-auto{background:none;border:0;color:#1D9E75;font-size:12px;cursor:pointer;text-decoration:underline;padding:0}' +
+      // adicionar / excluir representante
+      '.pg-add{width:100%;margin-top:4px;background:#fff;color:#0f6e56;border:1.5px dashed #1D9E75;border-radius:10px;padding:10px;font-size:14px;font-weight:bold;cursor:pointer;font-family:inherit}' +
+      '.pg-add:hover{background:#f4fbf8}' +
+      '.pg-form{border:1.5px solid #1D9E75;border-radius:10px;padding:12px;margin-top:8px;background:#f4fbf8}' +
+      '.pg-form h4{margin:0 0 8px;font-size:14px;color:#0f6e56}' +
+      '.pg-form .pg-campos input,.pg-form .pg-campos select{width:100%;margin-top:3px;padding:9px;border:1px solid #ccc;border-radius:8px;font-size:15px;box-sizing:border-box;background:#fff;font-family:inherit}' +
+      '.pg-form-dica{font-size:12px;color:#666;margin-top:8px}' +
+      '.pg-form-bt{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}' +
+      '.pg-cancel{background:#fff;color:#555;border:1px solid #ccc;border-radius:8px;padding:8px 16px;font-size:14px;cursor:pointer;font-family:inherit}' +
+      '.pg-rep-topo .pg-dir{display:flex;align-items:center;gap:8px}' +
+      '.pg-lixo{flex:none;width:32px;height:32px;border:0;border-radius:8px;background:#fdecea;color:#c0392b;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}' +
+      '.pg-lixo:hover{background:#c0392b;color:#fff}' +
+      '.pg-lixo svg{width:17px;height:17px}' +
+      '#pg-conf{position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px;font-family:Arial,sans-serif}' +
+      '#pg-conf .pg-conf-box{background:#fff;border-radius:14px;max-width:360px;width:100%;padding:20px;box-shadow:0 10px 40px rgba(0,0,0,.25)}' +
+      '#pg-conf h4{margin:0 0 8px;font-size:17px;color:#c0392b}' +
+      '#pg-conf p{margin:0 0 14px;font-size:14px;color:#444;line-height:1.5}' +
+      '#pg-conf .pg-del{background:#c0392b;color:#fff;border:0;border-radius:8px;padding:9px 18px;font-size:14px;font-weight:bold;cursor:pointer}' +
+      '#pg-conf .pg-del:disabled{opacity:.6;cursor:wait}';
     document.head.appendChild(st);
   }
 
@@ -228,6 +247,7 @@
   function fechar() {
     var o = document.getElementById('pg-overlay');
     if (o) o.remove();
+    fecharConfirmacao();
   }
 
   function status(msg, ruim) {
@@ -237,14 +257,17 @@
     el.className = ruim ? 'pg-bad' : '';
   }
 
+  var ICONE_LIXO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+
   function linhaRep(r, res) {
     var pct = pctMeta(r.vendido, r.meta);
     var manual = r.vendidoManual;
     var tag = manual !== null
       ? '✎ valor editado · automático: ' + brl(r.vendidoAuto) + ' <button class="pg-auto" data-acao="auto">usar automático</button>'
       : (r.vendidoAuto > 0 ? 'calculado pelos pedidos' : 'sem valor registrado');
-    return '<div class="pg-rep" data-u="' + esc(r.usuario) + '" data-meta="' + r.meta + '" data-vend="' + (manual === null ? '' : manual) + '">' +
-      '<div class="pg-rep-topo"><b>' + esc(r.nome) + '</b><small>Cód. ' + esc(r.codigoRepre || 'sem código') + ' · ' + r.pedidos + (r.pedidos === 1 ? ' pedido' : ' pedidos') + '</small></div>' +
+    return '<div class="pg-rep" data-u="' + esc(r.usuario) + '" data-nome="' + esc(r.nome) + '" data-cod="' + esc(r.codigoRepre) + '" data-meta="' + r.meta + '" data-vend="' + (manual === null ? '' : manual) + '">' +
+      '<div class="pg-rep-topo"><b>' + esc(r.nome) + '</b><span class="pg-dir"><small>Cód. ' + esc(r.codigoRepre || 'sem código') + ' · ' + r.pedidos + (r.pedidos === 1 ? ' pedido' : ' pedidos') + '</small>' +
+        '<button type="button" class="pg-lixo" title="Excluir representante" aria-label="Excluir ' + esc(r.nome) + '">' + ICONE_LIXO + '</button></span></div>' +
       '<div class="pg-campos">' +
         '<label>Meta do mês (R$)<input class="pg-in pg-meta" inputmode="decimal" autocomplete="off" value="' + (r.meta ? fmtNum(r.meta) : '') + '" placeholder="0,00"></label>' +
         '<label>Vendido (R$)<input class="pg-in pg-vend" inputmode="decimal" autocomplete="off" value="' + (manual === null ? '' : fmtNum(manual)) + '" placeholder="auto: ' + fmtNum(r.vendidoAuto) + '"></label>' +
@@ -280,6 +303,8 @@
       (t.meta ? ' · meta total <b>' + esc(brl(t.meta)) + '</b>' : ' · metas não cadastradas') + '</div>' +
       '<div class="pg-filtros"><input class="pg-busca" id="pg-busca" placeholder="Buscar representante ou código" autocomplete="off" value="' + esc(busca) + '">' +
       '<select class="pg-mes" id="pg-mes">' + opcoes + '</select></div>' +
+      '<button type="button" class="pg-add" id="pg-add">＋ Adicionar representante</button>' +
+      '<div id="pg-form-box"></div>' +
       '<div id="pg-status"></div><div id="pg-lista"></div>';
 
     document.getElementById('pg-busca').oninput = function () { desenharLista(res); };
@@ -287,12 +312,14 @@
       mesModal = parseInt(this.value, 10);
       carregarModal(false);
     };
+    document.getElementById('pg-add').onclick = function () { abrirFormAdicionar(res); };
     var lista = document.getElementById('pg-lista');
     lista.oninput = function (ev) { marcarAlteracao(ev.target.closest('.pg-rep')); };
     lista.onclick = function (ev) {
       var linha = ev.target.closest('.pg-rep');
       if (!linha) return;
-      if (ev.target.classList.contains('pg-salvar')) salvar(linha, false);
+      if (ev.target.closest('.pg-lixo')) confirmarExclusao(linha);
+      else if (ev.target.classList.contains('pg-salvar')) salvar(linha, false);
       else if (ev.target.getAttribute('data-acao') === 'auto') salvar(linha, true);
     };
     desenharLista(res);
@@ -353,14 +380,119 @@
       });
   }
 
+  // ---------- adicionar representante ----------
+  function abrirFormAdicionar(res) {
+    var box = document.getElementById('pg-form-box');
+    var btnAdd = document.getElementById('pg-add');
+    if (!box) return;
+    if (box.innerHTML) { box.innerHTML = ''; btnAdd.style.display = ''; return; }
+    btnAdd.style.display = 'none';
+    var ehAdmin = res.perfil === 'ADMIN';
+    var gestores = (res.gestores || []).slice().sort(function (a, b) { return String(a.nome).localeCompare(String(b.nome)); });
+    box.innerHTML =
+      '<div class="pg-form"><h4>Novo representante</h4>' +
+      '<div class="pg-campos">' +
+        '<label>Nome<input id="pg-n-nome" autocomplete="off" placeholder="Ex.: João Silva" maxlength="60"></label>' +
+        '<label>Código do representante<input id="pg-n-cod" inputmode="numeric" autocomplete="off" placeholder="Ex.: 600850" maxlength="10"></label>' +
+        (ehAdmin ? '<label>Gestor<select id="pg-n-gestor"><option value="">Sem gestor</option>' +
+          gestores.map(function (g) { return '<option value="' + esc(g.usuario) + '">' + esc(g.nome) + (g.perfil === 'ADMIN' ? ' (admin)' : '') + '</option>'; }).join('') +
+          '</select></label>' : '') +
+        '<label>Senha (opcional)<input id="pg-n-senha" autocomplete="new-password" placeholder="igual ao código"></label>' +
+      '</div>' +
+      '<div class="pg-form-dica">O representante entra no app com o <b>código</b> como usuário. ' +
+        'Se não informar a senha, ela será o próprio código.' + (ehAdmin ? '' : ' Ele entra na sua equipe.') + '</div>' +
+      '<div id="pg-n-msg" class="pg-form-dica" style="color:#c0392b;font-weight:bold"></div>' +
+      '<div class="pg-form-bt"><button type="button" class="pg-cancel" id="pg-n-cancel">Cancelar</button>' +
+      '<button type="button" class="pg-salvar" id="pg-n-ok">Adicionar</button></div></div>';
+    var inNome = document.getElementById('pg-n-nome'), inCod = document.getElementById('pg-n-cod');
+    inCod.oninput = function () { this.value = this.value.replace(/\D/g, ''); };
+    inNome.focus();
+    document.getElementById('pg-n-cancel').onclick = function () { box.innerHTML = ''; btnAdd.style.display = ''; };
+    document.getElementById('pg-n-ok').onclick = function () {
+      var msg = document.getElementById('pg-n-msg');
+      var nome = inNome.value.replace(/\s+/g, ' ').trim(), cod = inCod.value.trim();
+      msg.textContent = '';
+      if (!nome) { msg.textContent = 'Informe o nome.'; inNome.focus(); return; }
+      if (cod.length < 3) { msg.textContent = 'Informe o código (só números).'; inCod.focus(); return; }
+      var corpo = { acao: 'adicionar_representante', nome: nome, codigo: cod, senha: document.getElementById('pg-n-senha').value.trim() };
+      var selG = document.getElementById('pg-n-gestor');
+      if (selG) corpo.gestor = selG.value;
+      var bt = this;
+      bt.disabled = true; bt.textContent = 'Adicionando...';
+      chamar(corpo, 30000)
+        .then(function (r) {
+          if (!r || r.status !== 'success') {
+            var e = new Error((r && r.message) || 'Não foi possível adicionar.');
+            e.expirou = !!(r && r.expirou);
+            throw e;
+          }
+          cache = {};
+          var aviso = (r.reativado ? nome + ' foi reativado ✓' : nome + ' adicionado ✓') +
+            ' · login: ' + cod + (r.senhaPadrao ? ' · senha: ' + cod : '');
+          carregarModal(true).then(function () { status(aviso); });
+          montar();
+        })
+        .catch(function (e) {
+          bt.disabled = false; bt.textContent = 'Adicionar';
+          if (e && e.expirou && window.Sessao) { window.Sessao.sair(); return; }
+          msg.textContent = (e && e.message) || 'Erro ao adicionar.';
+        });
+    };
+  }
+
+  // ---------- excluir representante ----------
+  function fecharConfirmacao() {
+    var c = document.getElementById('pg-conf');
+    if (c) c.remove();
+  }
+
+  function confirmarExclusao(linha) {
+    fecharConfirmacao();
+    var nome = linha.getAttribute('data-nome'), cod = linha.getAttribute('data-cod');
+    var c = document.createElement('div');
+    c.id = 'pg-conf';
+    c.innerHTML = '<div class="pg-conf-box" role="dialog" aria-modal="true">' +
+      '<h4>Excluir representante?</h4>' +
+      '<p>Tem certeza que deseja excluir <b>' + esc(nome) + '</b> (cód. ' + esc(cod || '—') + ')?<br>' +
+      'Ele sai da lista e não consegue mais entrar no app. Os pedidos já enviados continuam guardados.</p>' +
+      '<div id="pg-conf-msg" class="pg-form-dica" style="color:#c0392b;font-weight:bold;margin:0 0 10px"></div>' +
+      '<div class="pg-form-bt"><button type="button" class="pg-cancel" id="pg-conf-nao">Cancelar</button>' +
+      '<button type="button" class="pg-del" id="pg-conf-sim">Excluir</button></div></div>';
+    c.addEventListener('click', function (e) { if (e.target === c) fecharConfirmacao(); });
+    document.body.appendChild(c);
+    document.getElementById('pg-conf-nao').onclick = fecharConfirmacao;
+    document.getElementById('pg-conf-sim').onclick = function () {
+      var bt = this;
+      bt.disabled = true; bt.textContent = 'Excluindo...';
+      chamar({ acao: 'excluir_representante', usuario: linha.getAttribute('data-u'), codigo: cod, nome: nome }, 30000)
+        .then(function (r) {
+          if (!r || r.status !== 'success') {
+            var e = new Error((r && r.message) || 'Não foi possível excluir.');
+            e.expirou = !!(r && r.expirou);
+            throw e;
+          }
+          fecharConfirmacao();
+          cache = {};
+          carregarModal(true).then(function () { status(nome + ' excluído ✓'); });
+          montar();
+        })
+        .catch(function (e) {
+          if (e && e.expirou && window.Sessao) { fecharConfirmacao(); window.Sessao.sair(); return; }
+          bt.disabled = false; bt.textContent = 'Excluir';
+          var m = document.getElementById('pg-conf-msg');
+          if (m) m.textContent = (e && e.message) || 'Erro ao excluir.';
+        });
+    };
+  }
+
   function carregarModal(forcar, manterStatus) {
     var corpo = document.getElementById('pg-corpo');
-    if (!corpo) return;
+    if (!corpo) return Promise.resolve();
     var msg = manterStatus ? (document.getElementById('pg-status') || {}).textContent : '';
     if (!manterStatus || !document.getElementById('pg-lista')) {
       corpo.innerHTML = '<div class="pg-load"><div class="pg-spin"></div>Carregando representantes...</div>';
     }
-    buscar(mesModal, !!forcar)
+    return buscar(mesModal, !!forcar)
       .then(function (res) {
         desenharModal(res);
         if (msg) status(msg);
