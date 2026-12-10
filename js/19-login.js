@@ -376,7 +376,7 @@
       // Repetir pedido: o carrinho já vem montado; aqui só falta escolher o cliente
       var rb = document.getElementById('cl-andamento');
       rb.className = 'cl-rep';
-      rb.textContent = '🔁 Repetindo o pedido de ' + repetindo.razao + ' · ' + repetindo.n + ' produto' +
+      rb.textContent = (repetindo.orcamento ? '🧾 Abrindo o orçamento de ' : '🔁 Repetindo o pedido de ') + repetindo.razao + ' · ' + repetindo.n + ' produto' +
         (repetindo.n > 1 ? 's' : '') + ' no carrinho. Escolha o cliente para continuar.';
     } else if (nItens > 0 || nomeAtual) {
       var box = document.getElementById('cl-andamento');
@@ -599,7 +599,7 @@
       var p = document.createElement('div');
       p.className = 'av-obs';
       p.textContent = '⚠️ ' + rep.faltando + ' produto' + (rep.faltando > 1 ? 's' : '') +
-        ' do pedido original não ' + (rep.faltando > 1 ? 'estão' : 'está') + ' mais no catálogo e ficou de fora.';
+        (rep.orcamento ? ' do orçamento' : ' do pedido original') + ' não ' + (rep.faltando > 1 ? 'estão' : 'está') + ' mais no catálogo e ficou de fora.';
       var box = document.querySelector('#aviso-itens .av-box');
       box.insertBefore(p, box.querySelector('button'));
     }
@@ -636,15 +636,17 @@
         definirRepre(info.codigo);
         marcarRepre({ codigoRepre: info.codigo, nome: r ? r.nome : info.codigo });
       }
-      repetindo = { razao: info.razao || 'cliente', cnpj: info.cnpj || '', n: qtdItens(), faltando: faltando };
+      repetindo = { razao: info.razao || (info.orcamento ? 'cliente não vinculado' : 'cliente'), cnpj: info.cnpj || '',
+                    n: qtdItens(), faltando: faltando, orcamento: !!info.orcamento };
       ['mp-overlay', 'mo-overlay'].forEach(limpar);
       abrirClientes();
     }
     var n = qtdItens();
     if (n) {
       perguntar('Pedido em andamento',
-        'Já existem ' + n + ' produto' + (n > 1 ? 's' : '') + ' no carrinho. Eles serão trocados pelos itens do pedido que você vai repetir.',
-        [{ rotulo: 'Repetir pedido', fn: aplicar }, { rotulo: 'Cancelar', sec: true }]);
+        'Já ' + (n > 1 ? 'existem ' : 'existe ') + n + ' produto' + (n > 1 ? 's' : '') + ' no carrinho. ' + (n > 1 ? 'Eles serão trocados' : 'Ele será trocado') + ' pelos itens ' +
+          (info.orcamento ? 'do orçamento que você vai abrir.' : 'do pedido que você vai repetir.'),
+        [{ rotulo: info.orcamento ? 'Abrir orçamento' : 'Repetir pedido', fn: aplicar }, { rotulo: 'Cancelar', sec: true }]);
     } else aplicar();
     return true;
   };

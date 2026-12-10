@@ -53,7 +53,11 @@
       '.mo-rep{font-size:13px;color:#666}' +
       '.mo-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}' +
       '.mo-data{font-size:13px;color:#0f6e56;font-weight:bold}' +
-      '.mo-pdf{background:#1D9E75;color:#fff;text-decoration:none;font-weight:bold;font-size:13px;padding:7px 14px;border-radius:8px;white-space:nowrap}' +
+      '.mo-pdf{background:#fff;color:#0f6e56;border:1px solid #1D9E75;text-decoration:none;font-weight:bold;font-size:13px;padding:7px 12px;border-radius:8px;white-space:nowrap}' +
+      '.mo-bts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}' +
+      '.mo-abrir{background:#1D9E75;color:#fff;border:0;font-weight:bold;font-size:13px;padding:8px 12px;border-radius:8px;cursor:pointer;white-space:nowrap;font-family:inherit}' +
+      '.mo-abrir:disabled{opacity:.6;cursor:wait}' +
+      '.mo-msg{margin-top:8px;font-size:12px;color:#c0392b;background:#fdecea;border-radius:6px;padding:6px 8px}' +
       '.mo-vazio,.mo-erro{text-align:center;padding:30px 10px;color:#555;font-size:15px}' +
       '.mo-erro button{margin-top:12px;background:#1D9E75;color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:14px;font-weight:bold;cursor:pointer}' +
       // filtros (iguais aos de Meus pedidos)
@@ -126,16 +130,47 @@
   // ---------- lista ----------
   function itensHtml(lista) {
     if (!lista.length) return '<div class="mo-vazio">Nenhum orçamento encontrado.</div>';
-    return lista.map(function (p) {
-      return '<div class="mo-item">' +
+    return lista.map(function (p, i) {
+      return '<div class="mo-item" data-i="' + i + '">' +
                '<div class="mo-cli">' + esc(p.cliente) + '</div>' +
                '<div class="mo-rep">Representante: ' + esc(p.rep) + '</div>' +
                '<div class="mo-row">' +
                  '<span class="mo-data">' + esc(p.data) + (p.hora ? ' às ' + esc(p.hora) : '') + '</span>' +
-                 '<a class="mo-pdf" href="' + esc(p.url) + '" target="_blank" rel="noopener">Abrir PDF</a>' +
+                 '<span class="mo-bts"><a class="mo-pdf" href="' + esc(p.url) + '" target="_blank" rel="noopener">Ver PDF</a>' +
+                 (p.id ? '<button type="button" class="mo-abrir">🛒 Abrir pedido</button>' : '') + '</span>' +
                '</div>' +
+               '<div class="mo-msg" hidden></div>' +
              '</div>';
     }).join('');
+  }
+
+  // ---------- abrir o orçamento como pedido (carrinho montado, falta só o cliente) ----------
+  function abrirNoPedido(p, btn, msg) {
+    var S = window.Sessao, sess = S && S.get && S.get(), api = S && S.api && S.api();
+    msg.hidden = true;
+    if (!sess) { msg.textContent = 'Faça login novamente.'; msg.hidden = false; return; }
+    if (!window.repetirPedido) { msg.textContent = 'Recurso indisponível. Atualize a página.'; msg.hidden = false; return; }
+    var txt = btn.textContent;
+    btn.disabled = true; btn.textContent = 'Buscando itens...';
+    fetch(api, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ acao: 'itens_pedido', token: sess.token, fileId: p.id })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || res.status !== 'success') {
+          if (res && res.expirou && S.sair) { S.sair(); return; }
+          throw new Error((res && res.message) || 'Resposta inválida do servidor.');
+        }
+        window.repetirPedido({ itens: res.itens, codigo: res.codigo || p.codigo,
+          razao: res.razao || (p.cliente === 'Sem cliente vinculado' ? '' : p.cliente), cnpj: res.cnpj || '', orcamento: true });
+      })
+      .catch(function (e) {
+        msg.textContent = (e && e.message) || 'Não foi possível abrir este orçamento.';
+        msg.hidden = false;
+      })
+      .then(function () { btn.disabled = false; btn.textContent = txt; });
   }
 
   // ---------- filtros (iguais aos de Meus pedidos) ----------
@@ -221,7 +256,12 @@
         '<span class="mo-chip"><b>' + f.length + '</b> ' + (f.length === 1 ? 'orçamento' : 'orçamentos') + '</span>' +
         (codigos.length > 1 && f.length ? '<span class="mo-chip"><b>' + Object.keys(nReps).length + '</b> representante(s)</span>' : '') +
         (semCli ? '<span class="mo-chip"><b>' + semCli + '</b> sem cliente</span>' : '');
-      document.getElementById('mo-itens').innerHTML = f.length ? itensHtml(f) : '<div class="mo-vazio">Nenhum orçamento com esses filtros.</div>';
+      var box = document.getElementById('mo-itens');
+      box.innerHTML = f.length ? itensHtml(f) : '<div class="mo-vazio">Nenhum orçamento com esses filtros.</div>';
+      box.querySelectorAll('.mo-abrir').forEach(function (bt) {
+        var item = bt.closest('.mo-item');
+        bt.onclick = function () { abrirNoPedido(f[+item.getAttribute('data-i')], bt, item.querySelector('.mo-msg')); };
+      });
       [['mo-f-mes', filtros.mes], ['mo-f-rep', filtros.rep], ['mo-f-cli', filtros.cli], ['mo-f-de', filtros.de], ['mo-f-ate', filtros.ate],
        ['mo-f-ordem', filtros.ordem !== 'recentes']].forEach(function (x) {
         var el = document.getElementById(x[0]);
